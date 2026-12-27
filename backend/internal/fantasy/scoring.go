@@ -40,6 +40,7 @@ type MapScore struct {
 	Assists        int     `json:"assists"`
 	Souls          int     `json:"souls"`
 	SoulsPerMinute float64 `json:"souls_per_minute"`
+	SoulPoints     float64 `json:"soul_points"` // the part of Points that souls earned
 	Points         float64 `json:"points"`
 }
 
@@ -65,15 +66,16 @@ func ScorePlayers(w Weights, stats []MapStats) map[int64]PlayerScore {
 		if s.DurationS > 0 {
 			spm = float64(s.Souls) * 60 / float64(s.DurationS)
 		}
+		soulPoints := w.SoulRate * spm / 100
 		points := w.Kill*float64(s.Kills) +
 			w.Death*float64(s.Deaths) +
 			w.Assist*float64(s.Assists) +
-			w.SoulRate*spm/100
+			soulPoints
 
 		score := scores[s.PlayerID]
 		score.Maps = append(score.Maps, MapScore{
 			MapID: s.MapID, Kills: s.Kills, Deaths: s.Deaths, Assists: s.Assists,
-			Souls: s.Souls, SoulsPerMinute: Round(spm), Points: Round(points),
+			Souls: s.Souls, SoulsPerMinute: Round(spm), SoulPoints: Round(soulPoints), Points: Round(points),
 		})
 		key := playerSeries{s.PlayerID, s.SeriesID}
 		if s.Advanced && !paid[key] {

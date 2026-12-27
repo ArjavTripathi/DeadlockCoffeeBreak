@@ -56,7 +56,7 @@ are null until known.
 
 ### `GET /api/events/{id}/players`: the team builder's list
 ```json
-[{"player_id": 2, "name": "Goober", "team_id": 1, "team": "YFP", "price": 30,
+[{"player_id": 2, "name": "Goober", "team_id": 1, "team": "YFP", "region": "NA", "price": 30,
   "form": 41.56, "score": null, "picks": null}]
 ```
 `form` is the average points per map in the season's earlier events, or null.
@@ -67,10 +67,10 @@ player, is null until the lock.
 404 if there is none yet.
 ```json
 {"event_id": 1, "user_id": 3, "locked": true, "cost": 116, "points": 119.68,
- "players": [{"player_id": 2, "name": "Goober", "team_id": 1, "team": "YFP", "price": 30,
+ "players": [{"player_id": 2, "name": "Goober", "team_id": 1, "team": "YFP", "region": "NA", "price": 30,
    "score": {"average": 41.56, "bonus": 0, "total": 41.56,
      "maps": [{"map_id": 1, "kills": 8, "deaths": 2, "assists": 22, "souls": 47234,
-       "souls_per_minute": 1243, "points": 48.43}]}}]}
+       "souls_per_minute": 1243, "soul_points": 12.43, "points": 48.43}]}}]}
 ```
 `score` is null until the player finishes a map.
 
@@ -82,8 +82,10 @@ Someone else's lineup, after the lock.
 
 ### `GET /api/events/{id}/leaderboard` and `GET /api/seasons/{id}/leaderboard`
 ```json
-{"final": true, "standings": [{"rank": 1, "user_id": 3, "points": 119.68, "username": "aj", "avatar": ""}]}
+{"final": true, "standings": [{"rank": 1, "user_id": 3, "points": 119.68, "username": "aj", "avatar": "", "change": 2}]}
 ```
+`change` is how many places the user moved because of the latest series (event) or
+the latest event (season). It is null when there is nothing earlier to compare.
 
 ### `GET /api/seasons`: newest first
 ```json
@@ -98,7 +100,7 @@ For users in `ADMIN_DISCORD_IDS`. `POST` returns 201 and `{"id": 1}`. `PUT`,
 | Endpoint (under `/api/admin`) | Body |
 |---|---|
 | `POST /seasons`, `PATCH /seasons/{id}` | `name`, `best_events`, `weights` |
-| `GET /teams`, `POST /teams` | `name` |
+| `GET /teams`, `POST /teams`, `PUT /teams/{id}` | `name`, `region` (`NA` or `EU`) |
 | `GET /players`, `POST /players`, `PUT /players/{id}` | `name`, `account_id` (32-bit Steam account, or null) |
 | `POST /events`, `PATCH /events/{id}` | `season_id`, `name`, `locks_at`, `lineup_size`, `max_per_team`, `budget`, `finalized` |
 | `PUT /events/{id}/players/{player_id}` | `team_id`, `price` |

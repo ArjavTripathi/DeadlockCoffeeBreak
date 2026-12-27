@@ -17,7 +17,7 @@ func TestScorePlayers(t *testing.T) {
 	if s := scores[1]; s.Average != 20 || s.Bonus != 5 || s.Total != 25 {
 		t.Errorf("two maps should average and pay one bonus per series: %+v", s)
 	}
-	if s := scores[2]; s.Total != 30 || len(s.Maps) != 1 {
+	if s := scores[2]; s.Total != 30 || len(s.Maps) != 1 || s.Maps[0].SoulPoints != 10 {
 		t.Errorf("one map: %+v", s)
 	}
 	if _, ok := scores[3]; ok {

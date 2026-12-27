@@ -4,11 +4,12 @@ A free fantasy league for viewers of Deadlock Night Shift. Pick six players
 before the event locks, score points from their real match stats, and climb the
 weekly and season leaderboards.
 
-This repository holds the backend. The website is not built yet.
+The backend is Go and Postgres. The website is React and TypeScript.
 
 ## Run it
 
-You need Go 1.27 or newer and Postgres (`docker compose up -d` starts one).
+You need Go 1.27 or newer, Node 22 or newer, and Postgres (`docker compose up -d`
+starts one).
 
 ```sh
 cd backend
@@ -17,8 +18,17 @@ go run ./cmd/server demo   # optional sample data, needs an empty database
 go run ./cmd/server        # http://localhost:8080
 ```
 
-Log in without Discord:
-`curl -c jar -X POST localhost:8080/auth/dev -d '{"username":"aj"}'`
+In a second terminal, start the website on http://localhost:5173. It has a test
+login next to the Discord button, which production builds leave out.
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+To host everything at one address, run `npm run build`, then start the backend
+with `STATIC_DIR=../frontend/dist` and `FRONTEND_URL` equal to `BASE_URL`.
 
 Every endpoint and response is in [backend/API.md](backend/API.md).
 
@@ -69,6 +79,7 @@ same event.
 cd backend
 go test ./...                                    # rules and API client
 TEST_DATABASE_URL=postgres://... go test ./...   # also the full site; WIPES that database
+cd ../frontend && npm test
 ```
 
 ## Credits

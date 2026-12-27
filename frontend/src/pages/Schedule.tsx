@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { EventDetail, GameEvent, Series } from '../api'
-import { EventSelect, Loaded } from '../components'
+import { EventSelect, Initials, Loaded, Message } from '../components'
 import { currentEvent, formatTime, mapsWon, seriesState } from '../events'
 import { useLoad } from '../useLoad'
 
@@ -12,10 +12,10 @@ export function Schedule() {
   return (
     <>
       <h1>Schedule and results</h1>
-      <Loaded load={events}>
+      <Loaded load={events} name="Events">
         {(list) => {
           const event = currentEvent(list)
-          return event ? <EventSchedule events={list} initial={event.id} /> : <p>No events yet</p>
+          return event ? <EventSchedule events={list} initial={event.id} /> : <Message title="No events yet" />
         }}
       </Loaded>
     </>
@@ -28,9 +28,17 @@ function EventSchedule({ events, initial }: { events: GameEvent[]; initial: numb
   return (
     <>
       <EventSelect events={events} value={eventId} onChange={setEventId} />
-      <Loaded load={detail}>
+      <Loaded load={detail} name="Results">
         {({ series }) =>
-          series.length === 0 ? <p>No matches scheduled yet</p> : series.map((s) => <MatchCard key={s.id} series={s} />)
+          series.length === 0 ? (
+            <Message title="No matches scheduled yet" />
+          ) : (
+            <div className="grid wide">
+              {series.map((s) => (
+                <MatchCard key={s.id} series={s} />
+              ))}
+            </div>
+          )
         }
       </Loaded>
     </>
@@ -46,18 +54,25 @@ function MatchCard({ series }: { series: Series }) {
     { id: series.team_b_id, name: series.team_b },
   ]
   return (
-    <article className="match" data-state={state}>
-      <p>
-        {stateLabels[state]}, {stages[series.stage]}, best of {series.best_of}, {series.region},{' '}
-        <time dateTime={series.starts_at}>{formatTime(series.starts_at)}</time>
-      </p>
-      <ul>
-        {teams.map((team) => (
-          <li key={team.id} data-winner={team.id === series.winner_team_id || undefined}>
-            {team.name}: {state === 'upcoming' ? '–' : mapsWon(series, team.id)}
-          </li>
-        ))}
-      </ul>
+    <article className="card match" data-state={state}>
+      <div className="match-top">
+        <span className="badge">{stateLabels[state]}</span>
+        <span>
+          {stages[series.stage]} Bo{series.best_of} · {series.region} ·{' '}
+          {state === 'live' ? 'Now' : <time dateTime={series.starts_at}>{formatTime(series.starts_at)}</time>}
+        </span>
+      </div>
+      {teams.map((team) => (
+        <div
+          key={team.id}
+          className="side"
+          data-result={state === 'finished' ? (team.id === series.winner_team_id ? 'won' : 'lost') : undefined}
+        >
+          <Initials name={team.name} />
+          <span>{team.name}</span>
+          <span className="score">{state === 'upcoming' ? '–' : mapsWon(series, team.id)}</span>
+        </div>
+      ))}
     </article>
   )
 }

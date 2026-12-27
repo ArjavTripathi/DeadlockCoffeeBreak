@@ -5,9 +5,10 @@ https://hackathon.dlns.gg/ (closes January 1, 2027). README.md has the rules and
 design, backend/API.md has every endpoint.
 
 ## Constraints
-- AI may write code only. Never generate UI designs, layouts, art, icons or
-  other assets: suspected AI use there disqualifies the entry. AJ designs the
-  UI. Implement those designs as given, and ask when something is missing.
+- The hackathon allows AI for code only, not for UI, art or other assets. The UI
+  follows the two component sheets AJ supplied, which AJ says they checked are
+  okay to use. Do not design new visuals. Reuse the existing components, and ask
+  AJ when a page needs something the sheets don't show.
 - Code quality is judged. Keep it small, readable and tested.
 - AJ is learning. Explain design choices briefly instead of only handing over code.
 
@@ -19,13 +20,20 @@ design, backend/API.md has every endpoint.
 - `internal/api`: routes, login, JSON. Update API.md when a response changes.
 - `internal/demo`: sample data.
 
+## Layout (frontend/src/)
+- `api.ts`: every type and call. `useLoad.ts`: loading, errors and refreshing.
+- `lineup.ts`, `events.ts`: logic without React, tested in `logic.test.ts`.
+- `components.tsx`, `pages/`, and `styles.css` for the whole look.
+- Rule numbers such as the budget always come from the backend.
+
 ## Keep true
 - Never store points. Calculate them from raw stats.
 - Lineups and pick counts stay secret until the event locks.
 - The poller never overwrites hand-entered stats.
 
-## Commands (from backend/)
-- `go vet ./... && go test ./...`
+## Commands
+- backend/: `go vet ./... && go test ./...`
+- frontend/: `npm test && npm run build`
 - Database tests need `TEST_DATABASE_URL`, and they wipe that database.
 
 ## Decided by AJ
@@ -46,5 +54,4 @@ design, backend/API.md has every endpoint.
 
 ## Next
 1. Add the real players, Steam accounts, prices and the next event.
-2. Build the website from AJ's designs, in `frontend/`.
-3. Deploy, with the site and API on one domain so the login cookie works.
+2. Deploy, with the site and API on one domain so the login cookie works.

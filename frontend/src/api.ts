@@ -62,6 +62,7 @@ export interface MapScore {
   assists: number
   souls: number
   souls_per_minute: number
+  soul_points: number
   points: number
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { GameEvent, Leaderboard, Standing } from '../api'
-import { EventSelect, Loaded } from '../components'
+import { EventSelect, Loaded, Message } from '../components'
 import { latestStarted } from '../events'
 import { useSession } from '../session'
 import { useLoad } from '../useLoad'
@@ -13,10 +13,10 @@ export function LeaderboardPage() {
   return (
     <>
       <h1>Leaderboard</h1>
-      <Loaded load={events}>
+      <Loaded load={events} name="Events">
         {(list) => {
           const latest = latestStarted(list)
-          return latest ? <Boards events={list} initial={latest} /> : <p>No events yet</p>
+          return latest ? <Boards events={list} initial={latest} /> : <Message title="No events yet" />
         }}
       </Loaded>
     </>
@@ -44,10 +44,10 @@ function Boards({ events, initial }: { events: GameEvent[]; initial: GameEvent }
         </button>
       </div>
       <EventSelect events={events} value={event.id} onChange={setEventId} />
-      <Loaded load={board}>
+      <Loaded load={board} name="Leaderboard">
         {({ final, standings }) => (
           <>
-            <p>{final ? 'Final results' : 'Results can still change'}</p>
+            {final && <p>Final results</p>}
             <StandingsTable
               standings={standings}
               lineupEvent={view === 'weekly' && event.locked ? event.id : null}
@@ -65,9 +65,9 @@ export function StandingsTable({ standings, lineupEvent }: {
   lineupEvent: number | null
 }) {
   const you = useSession().data?.id
-  if (standings.length === 0) return <p>No lineups yet</p>
+  if (standings.length === 0) return <Message title="No lineups yet" />
   return (
-    <table className="standings">
+    <table className="rows standings">
       <thead>
         <tr>
           <th>Rank</th>
@@ -78,18 +78,23 @@ export function StandingsTable({ standings, lineupEvent }: {
       </thead>
       <tbody>
         {standings.map((row) => (
-          <tr key={row.user_id} data-you={row.user_id === you || undefined}>
-            <td>{row.rank}</td>
+          <tr key={row.user_id} aria-current={row.user_id === you || undefined}>
+            <td>
+              <span className="rank" data-top={row.rank <= 3 || undefined}>
+                {row.rank}
+              </span>
+            </td>
             <td>
               {lineupEvent === null ? (
                 row.username
               ) : (
                 <Link to={`/events/${lineupEvent}/lineups/${row.user_id}`}>{row.username}</Link>
               )}
-              {row.user_id === you && ' (you)'}
             </td>
-            <td>{row.points.toFixed(2)}</td>
-            <td data-direction={Math.sign(row.change ?? 0)}>{formatChange(row.change)}</td>
+            <td>{row.points.toFixed(1)}</td>
+            <td>
+              <Change places={row.change} />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -97,7 +102,12 @@ export function StandingsTable({ standings, lineupEvent }: {
   )
 }
 
-function formatChange(change: number | null): string {
-  if (!change) return '–'
-  return change > 0 ? `Up ${change}` : `Down ${-change}`
+function Change({ places }: { places: number | null }) {
+  if (!places) return <span className="change">—</span>
+  const up = places > 0
+  return (
+    <span className="change" data-direction={up ? 'up' : 'down'} aria-label={`${up ? 'Up' : 'Down'} ${Math.abs(places)}`}>
+      {up ? '▲' : '▼'} {Math.abs(places)}
+    </span>
+  )
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes } from 'react-router'
 import { devLogIn, logOut } from './api'
-import { LogInLink } from './components'
+import { Initials, LogInLink } from './components'
 import { Home } from './pages/Home'
 import { LeaderboardPage } from './pages/LeaderboardPage'
 import { LineupPage, MyTeam } from './pages/MyTeam'
@@ -35,7 +35,10 @@ export function App() {
           <Route path="*" element={<p>Page not found</p>} />
         </Routes>
       </main>
-      <footer>Deadlock Coffee Break. A free fan project, not affiliated with Valve.</footer>
+      <footer>
+        Deadlock Coffee Break · Free fan-made fantasy league · Not affiliated with Valve · <Link to="/rules">Rules</Link>{' '}
+        · <a href="https://github.com/ArjavTripathi/DeadlockCoffeeBreak">GitHub</a>
+      </footer>
     </>
   )
 }
@@ -44,19 +47,31 @@ function Header() {
   const [open, setOpen] = useState(false)
   return (
     <header data-menu={open ? 'open' : 'closed'}>
-      <button className="menu-button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
-        Menu
+      <Link className="brand" to="/">
+        <span className="logo" aria-hidden>
+          DCB
+        </span>
+        Deadlock Coffee Break
+      </Link>
+      <button
+        className="button secondary menu-button"
+        aria-label="Menu"
+        aria-expanded={open}
+        aria-controls="menu"
+        onClick={() => setOpen(!open)}
+      >
+        ≡
       </button>
-      <nav id="menu" onClick={() => setOpen(false)}>
-        <ul>
+      <div id="menu" className="menu">
+        <nav onClick={() => setOpen(false)}>
           {links.map(([to, label]) => (
-            <li key={to}>
-              <NavLink to={to}>{label}</NavLink>
-            </li>
+            <NavLink key={to} to={to}>
+              {label}
+            </NavLink>
           ))}
-        </ul>
-      </nav>
-      <Account />
+        </nav>
+        <Account />
+      </div>
     </header>
   )
 }
@@ -65,10 +80,15 @@ function Account() {
   const session = useSession()
   if (session.data) {
     return (
-      <div className="account">
-        {session.data.username}{' '}
-        <button onClick={() => logOut().finally(() => window.location.assign('/'))}>Log out</button>
-      </div>
+      <details className="account">
+        <summary>
+          <Initials name={session.data.username} />
+          {session.data.username} <small aria-hidden>▾</small>
+        </summary>
+        <button className="button secondary" onClick={() => logOut().finally(() => window.location.assign('/'))}>
+          Log out
+        </button>
+      </details>
     )
   }
   if (!session.error) return null

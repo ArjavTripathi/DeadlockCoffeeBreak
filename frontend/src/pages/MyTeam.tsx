@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { GameEvent, Lineup } from '../api'
-import { EventSelect, Loaded, LogInLink, PointsBreakdown } from '../components'
+import { EventSelect, Loaded, LogInLink, Message, PointsBreakdown } from '../components'
 import { currentEvent } from '../events'
 import { useSession } from '../session'
 import { useLoad } from '../useLoad'
@@ -11,16 +11,23 @@ const REFRESH_MS = 60_000
 export function MyTeam() {
   const session = useSession()
   const events = useLoad<GameEvent[]>('/api/events')
-  if (session.error?.code === 'login_required') return <LogInLink />
+  if (session.error?.code === 'login_required') {
+    return (
+      <>
+        <h1>My team</h1>
+        <LogInLink />
+      </>
+    )
+  }
   return (
     <>
       <h1>My team</h1>
-      <Loaded load={session}>
+      <Loaded load={session} name="Your account">
         {() => (
-          <Loaded load={events}>
+          <Loaded load={events} name="Events">
             {(list) => {
               const event = currentEvent(list)
-              return event ? <MyLineup events={list} initial={event} /> : <p>No events yet</p>
+              return event ? <MyLineup events={list} initial={event} /> : <Message title="No events yet" />
             }}
           </Loaded>
         )}
@@ -39,12 +46,20 @@ function MyLineup({ events, initial }: { events: GameEvent[]; initial: GameEvent
     <>
       <EventSelect events={events} value={event.id} onChange={setEventId} />
       {lineup.error?.code === 'not_found' ? (
-        <div className="message" data-state="empty">
-          <p>No lineup for this event</p>
-          {!event.locked && <Link to="/team">Pick your team</Link>}
-        </div>
+        <Message title="No lineup yet">
+          {event.locked ? (
+            <p>Picks for this event are locked.</p>
+          ) : (
+            <>
+              <p>Pick {event.lineup_size} players before the first match starts.</p>
+              <Link className="button primary" to="/team">
+                Pick your team
+              </Link>
+            </>
+          )}
+        </Message>
       ) : (
-        <Loaded load={lineup}>{(data) => <LineupDetail lineup={data} />}</Loaded>
+        <Loaded load={lineup} name="Lineup">{(data) => <LineupDetail lineup={data} />}</Loaded>
       )}
     </>
   )
@@ -57,7 +72,7 @@ export function LineupPage() {
   return (
     <>
       <h1>Lineup</h1>
-      <Loaded load={lineup}>{(data) => <LineupDetail lineup={data} />}</Loaded>
+      <Loaded load={lineup} name="Lineup">{(data) => <LineupDetail lineup={data} />}</Loaded>
     </>
   )
 }
@@ -65,9 +80,9 @@ export function LineupPage() {
 function LineupDetail({ lineup }: { lineup: Lineup }) {
   return (
     <>
-      <p>
-        {lineup.points.toFixed(2)} points, cost ${lineup.cost}
-      </p>
+      <h2>
+        {lineup.points.toFixed(1)} points <small>Averages per map</small>
+      </h2>
       <PointsBreakdown players={lineup.players} />
     </>
   )

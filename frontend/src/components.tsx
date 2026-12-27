@@ -1,31 +1,59 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { EventPlayer, GameEvent } from './api'
+import type { EventPlayer, GameEvent, PlayerScore } from './api'
 import { formatRemaining } from './events'
 import type { Load } from './useLoad'
 
+export function Message({ title, tone, children }: {
+  title: string
+  tone?: 'error'
+  children?: ReactNode
+}) {
+  return (
+    <div className="card message" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>
+      <h3>{title}</h3>
+      {children}
+    </div>
+  )
+}
+
 /** Shows a request's loading and error states, then its data. */
-export function Loaded<T>({ load, children }: { load: Load<T>; children: (data: T) => ReactNode }) {
+export function Loaded<T>({ load, name, children }: {
+  load: Load<T>
+  name: string
+  children: (data: T) => ReactNode
+}) {
   if (load.data !== null) return children(load.data)
   if (load.error) {
     return (
-      <div className="message" data-state="error" role="alert">
+      <Message title={`${name} did not load`} tone="error">
         <p>{load.error.message}</p>
-        <button onClick={load.reload}>Try again</button>
-      </div>
+        <button className="button secondary" onClick={load.reload}>
+          Try again
+        </button>
+      </Message>
     )
   }
   return (
-    <p className="message" data-state="loading" role="status">
-      Loading
-    </p>
+    <Message title={`Loading ${name.toLowerCase()}…`}>
+      <div className="skeleton" aria-hidden />
+    </Message>
   )
 }
 
 export function LogInLink() {
   return (
-    <a className="log-in" href="/auth/discord/login">
+    <a className="button primary" href="/auth/discord/login">
       Log in with Discord
     </a>
+  )
+}
+
+/** The first two letters of a name, standing in for a picture. */
+export function Initials({ name }: { name: string }) {
+  return (
+    <span className="initials" aria-hidden>
+      {name.replace(/^team /i, '').slice(0, 2).toUpperCase()}
+    </span>
   )
 }
 
@@ -48,17 +76,20 @@ export function LockCountdown({ event, onLock }: { event: GameEvent; onLock: () 
     if (passed && !event.locked) onLock()
   }, [passed, event.locked, onLock])
 
+  const remaining = locksAt - now
+  const almost = !event.locked && remaining <= ALMOST_LOCKED_MS
+  let label = almost ? 'Almost locked · save now' : 'Picks lock in'
+  let value = formatRemaining(remaining)
   if (event.locked) {
-    return (
-      <p className="countdown" data-state="locked">
-        Picks are locked
-      </p>
-    )
+    label = 'Picks are locked'
+    value = event.finalized ? 'Event over' : 'Event live'
   }
   return (
-    <p className="countdown" data-state={locksAt - now <= ALMOST_LOCKED_MS ? 'almost' : 'open'}>
-      Picks lock in <time dateTime={event.locks_at}>{formatRemaining(locksAt - now)}</time>
-    </p>
+    <div className="card countdown" data-state={event.locked ? 'locked' : almost ? 'almost' : 'open'}>
+      <span className="label">{label}</span>
+      <strong>{value}</strong>
+      <span>Lock: first match of the event</span>
+    </div>
   )
 }
 
@@ -68,8 +99,8 @@ export function EventSelect({ events, value, onChange }: {
   onChange: (id: number) => void
 }) {
   return (
-    <label className="event-select">
-      Event{' '}
+    <label className="field">
+      Event
       <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
         {events.map((e) => (
           <option key={e.id} value={e.id}>
@@ -81,49 +112,56 @@ export function EventSelect({ events, value, onChange }: {
   )
 }
 
-/** One row per map, then how those maps became the player's total. */
+/** Average stats per map, so that each row adds up to the player's total. */
 export function PointsBreakdown({ players }: { players: EventPlayer[] }) {
-  return players.map((p) => (
-    <section key={p.player_id} className="breakdown">
-      <h3>
-        {p.name} ({p.team})
-      </h3>
-      {p.score ? (
-        <table>
-          <thead>
-            <tr>
-              <th>Map</th>
-              <th>Kills</th>
-              <th>Deaths</th>
-              <th>Assists</th>
-              <th>Souls per minute</th>
-              <th>Points</th>
-            </tr>
-          </thead>
-          <tbody>
-            {p.score.maps.map((m, i) => (
-              <tr key={m.map_id}>
-                <td>{i + 1}</td>
-                <td>{m.kills}</td>
-                <td>{m.deaths}</td>
-                <td>{m.assists}</td>
-                <td>{Math.round(m.souls_per_minute)}</td>
-                <td>{m.points.toFixed(2)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={6}>
-                Average {p.score.average.toFixed(2)}, advance bonus {p.score.bonus}, total{' '}
-                <strong>{p.score.total.toFixed(2)}</strong>
+  return (
+    <div className="table-scroll">
+      <table className="rows breakdown">
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th>K</th>
+            <th>D</th>
+            <th>A</th>
+            <th>Souls pts</th>
+            <th>Advance</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((p) => (
+            <tr key={p.player_id}>
+              <td>
+                <div className="who">
+                  <Initials name={p.name} />
+                  <div>
+                    <strong>{p.name}</strong>
+                    <span>{p.team}</span>
+                  </div>
+                </div>
               </td>
+              {p.score ? <ScoreCells score={p.score} /> : <td colSpan={6}>No maps played yet</td>}
             </tr>
-          </tfoot>
-        </table>
-      ) : (
-        <p>No maps played yet</p>
-      )}
-    </section>
-  ))
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function ScoreCells({ score }: { score: PlayerScore }) {
+  const average = (stat: 'kills' | 'deaths' | 'assists' | 'soul_points') =>
+    score.maps.reduce((sum, m) => sum + m[stat], 0) / score.maps.length
+  // One decimal, but only when it says something: 9, 9.5.
+  const short = (n: number) => String(Math.round(n * 10) / 10)
+  return (
+    <>
+      <td>{short(average('kills'))}</td>
+      <td>{short(average('deaths'))}</td>
+      <td>{short(average('assists'))}</td>
+      <td>+{average('soul_points').toFixed(1)}</td>
+      <td>{score.bonus > 0 ? `+${score.bonus}` : score.bonus}</td>
+      <td>{score.total.toFixed(1)}</td>
+    </>
+  )
 }

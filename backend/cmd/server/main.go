@@ -1,7 +1,7 @@
 // Command server runs the fantasy league API and the stats poller.
 //
 //	server        run the site
-//	server demo   fill an empty database with sample data, then exit
+//	server demo   fill an empty database with past events, then exit
 package main
 
 import (

@@ -1,8 +1,13 @@
-// Package demo loads sample data for local work.
+// Package demo loads real past events for local work and for showing the site
+// between live events. The matches and stats are real. The users are not, and
+// their names say so.
 package demo
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -10,160 +15,172 @@ import (
 	"github.com/ArjavTripathi/DeadlockCoffeeBreak/backend/internal/store"
 )
 
-type line struct {
-	name                string
-	account             int64 // Steam
-	price               int
-	kills, deaths, asst [2]int
-	souls               [2]int
+// Night Shift #66 to #69, without the qualifiers that were played on earlier
+// days. The stats are from the Deadlock API, the player names from Deadfrag,
+// and the lineups are random picks that follow the rules.
+//
+//go:embed replay.json
+var replayJSON []byte
+
+type replay struct {
+	Teams   map[string]string `json:"teams"` // name to region
+	Players []player          `json:"players"`
+	Events  []struct {
+		Name    string             `json:"name"`
+		Players []int64            `json:"players"` // Steam accounts
+		Lineups map[string][]int64 `json:"lineups"`
+		Series  []struct {
+			Region   string    `json:"region"`
+			Stage    string    `json:"stage"`
+			BestOf   int       `json:"best_of"`
+			TeamA    string    `json:"team_a"`
+			TeamB    string    `json:"team_b"`
+			StartsAt time.Time `json:"starts_at"`
+			Maps     []struct {
+				MatchID   int64      `json:"match_id"`
+				DurationS int        `json:"duration_s"`
+				Winner    string     `json:"winner"`
+				Stats     [][5]int64 `json:"stats"` // account, kills, deaths, assists, souls
+			} `json:"maps"`
+		} `json:"series"`
+	} `json:"events"`
 }
 
-// Night Shift #68 NA final, December 10, 2026 UTC: YFP beat Cloud9 2-0. The
-// stats are from the Deadlock API. Which account is which player comes from
-// matching them to https://www.deadfrag.com/series/933. Prices are made up.
-var (
-	started   = time.Date(2026, 12, 10, 1, 51, 28, 0, time.UTC)
-	matchIDs  = [2]int64{151622057, 151652821}
-	durations = [2]int{2351, 2365} // seconds
-)
-
-var teams = []struct {
-	name    string
-	region  string
-	players []line
-}{
-	{"YFP", "NA", []line{
-		{"Rocaine", 1822530191, 32, [2]int{7, 6}, [2]int{4, 3}, [2]int{18, 14}, [2]int{53345, 51279}},
-		{"Goober", 1285605078, 30, [2]int{8, 4}, [2]int{2, 4}, [2]int{22, 19}, [2]int{48695, 46080}},
-		{"Lefaa", 114943410, 27, [2]int{5, 3}, [2]int{3, 4}, [2]int{15, 16}, [2]int{55006, 50334}},
-		{"Calculator", 296965803, 27, [2]int{6, 6}, [2]int{3, 4}, [2]int{18, 18}, [2]int{51004, 43906}},
-		{"zirbzy", 59313281, 24, [2]int{5, 4}, [2]int{1, 6}, [2]int{21, 16}, [2]int{41374, 42050}},
-		{"braeden", 225764206, 22, [2]int{4, 6}, [2]int{6, 3}, [2]int{15, 19}, [2]int{43398, 43905}},
-	}},
-	{"Cloud9", "NA", []line{
-		{"League", 1477660209, 35, [2]int{3, 6}, [2]int{4, 1}, [2]int{7, 7}, [2]int{48749, 49518}},
-		{"LOMEIN", 1871021649, 34, [2]int{1, 8}, [2]int{4, 6}, [2]int{10, 10}, [2]int{35252, 37640}},
-		{"JonJon", 244109796, 32, [2]int{3, 0}, [2]int{4, 6}, [2]int{6, 10}, [2]int{43191, 39101}},
-		{"Zeno", 1730032433, 30, [2]int{4, 5}, [2]int{11, 6}, [2]int{8, 14}, [2]int{31712, 38521}},
-		{"AVG", 399289886, 28, [2]int{6, 3}, [2]int{7, 4}, [2]int{7, 12}, [2]int{34710, 43110}},
-		{"Saiah", 25821887, 26, [2]int{2, 2}, [2]int{5, 6}, [2]int{9, 8}, [2]int{36200, 37723}},
-	}},
+type player struct {
+	Account int64  `json:"account"`
+	Name    string `json:"name"`
+	Team    string `json:"team"`
+	Price   int    `json:"price"`
 }
 
-// Load adds one finished event with real stats and one open event. A third,
-// invented team fills the open event, because six picks with at most two per
-// team need three teams.
+type loader struct {
+	st      *store.Store
+	teams   map[string]int64 // name to id
+	players map[int64]int64  // Steam account to id
+	info    map[int64]player // by Steam account
+}
+
+// Load fills an empty database with the replay season and one open event for
+// trying the team builder.
 func Load(ctx context.Context, st *store.Store) error {
-	if seasons, err := st.Seasons(ctx); err != nil || len(seasons) > 0 {
-		if err == nil {
-			err = fmt.Errorf("the database already has a season, demo data needs an empty one")
-		}
-		return err
-	}
-
-	weights := fantasy.Weights{Kill: 2, Death: -1, Assist: 1, SoulRate: 1, AdvanceBonus: 5}
-	season, err := st.CreateSeason(ctx, store.Season{Name: "Demo season", BestEvents: 3, Weights: weights})
+	seasons, err := st.Seasons(ctx)
 	if err != nil {
 		return err
 	}
-	// The finished event only has two teams, so its lineups are four players.
-	past := store.Event{SeasonID: season, Name: "Night Shift #68 (demo)", LineupSize: 4, MaxPerTeam: 2, Budget: 120,
-		LocksAt: time.Now().Add(time.Hour)} // moved to the real date below, once lineups are in
-	if past.ID, err = st.CreateEvent(ctx, past); err != nil {
-		return err
+	if len(seasons) > 0 {
+		return errors.New("the database already has a season, demo data needs an empty one")
 	}
-	open := store.Event{SeasonID: season, Name: "Open event (demo)", LineupSize: 6, MaxPerTeam: 2, Budget: 150,
-		LocksAt: time.Now().Add(14 * 24 * time.Hour)}
-	if open.ID, err = st.CreateEvent(ctx, open); err != nil {
+	var data replay
+	if err := json.Unmarshal(replayJSON, &data); err != nil {
 		return err
 	}
 
-	var teamIDs []int64
-	playerIDs := map[string]int64{}
-	var stats [2][]store.StatLine
-	for _, team := range teams {
-		teamID, err := st.CreateTeam(ctx, store.Team{Name: team.name, Region: team.region})
-		if err != nil {
+	l := loader{st, map[string]int64{}, map[int64]int64{}, map[int64]player{}}
+	for name, region := range data.Teams {
+		if l.teams[name], err = st.CreateTeam(ctx, store.Team{Name: name, Region: region}); err != nil {
 			return err
 		}
-		teamIDs = append(teamIDs, teamID)
-		for _, p := range team.players {
-			id, err := addPlayer(ctx, st, store.Player{Name: p.name, AccountID: &p.account}, teamID, p.price, past.ID, open.ID)
-			if err != nil {
-				return err
-			}
-			playerIDs[p.name] = id
-			for i := range stats {
-				stats[i] = append(stats[i], store.StatLine{
-					PlayerID: id, Kills: p.kills[i], Deaths: p.deaths[i], Assists: p.asst[i],
-					Souls: p.souls[i],
-				})
-			}
-		}
 	}
-	filler, err := st.CreateTeam(ctx, store.Team{Name: "Demo Team", Region: "EU"})
+	var accounts []int64
+	for _, p := range data.Players {
+		if l.players[p.Account], err = st.CreatePlayer(ctx, store.Player{Name: p.Name, AccountID: &p.Account}); err != nil {
+			return err
+		}
+		l.info[p.Account] = p
+		accounts = append(accounts, p.Account)
+	}
+
+	season, err := l.season(ctx, "Replay season: Night Shift #66 to #69")
 	if err != nil {
 		return err
 	}
-	for i := range 6 {
-		demo := store.Player{Name: fmt.Sprintf("Demo Player %d", i+1)}
-		if _, err := addPlayer(ctx, st, demo, filler, 15+2*i, open.ID); err != nil {
-			return err
+	for i := range data.Events {
+		if err := l.replayEvent(ctx, season, &data, i); err != nil {
+			return fmt.Errorf("%s: %w", data.Events[i].Name, err)
 		}
 	}
 
-	for user, names := range map[string][]string{
-		"demo-value":   {"Goober", "Calculator", "AVG", "Saiah"},
-		"demo-cloud9":  {"League", "LOMEIN", "braeden", "zirbzy"},
-		"demo-balance": {"Rocaine", "Goober", "AVG", "Saiah"},
-	} {
-		userID, err := st.SaveUser(ctx, "dev:"+user, user, "")
-		if err != nil {
-			return err
-		}
-		var picks []int64
-		for _, name := range names {
-			picks = append(picks, playerIDs[name])
-		}
-		if err := st.SaveLineup(ctx, past.ID, userID, picks); err != nil {
-			return fmt.Errorf("%s: %w", user, err)
-		}
-	}
-
-	// Scheduling the series moves the event's lock to its start time.
-	series, err := st.CreateSeries(ctx, store.Series{
-		EventID: past.ID, Region: "NA", Stage: "final", BestOf: 3, TeamAID: teamIDs[0], TeamBID: teamIDs[1],
-		StartsAt: started,
-	})
+	practice, err := l.season(ctx, "Practice season (demo)")
 	if err != nil {
 		return err
 	}
-	for i, lines := range stats {
-		mapID, err := st.CreateMap(ctx, series, i+1, &matchIDs[i])
-		if err != nil {
-			return err
-		}
-		result := store.MapResult{DurationS: durations[i], WinnerTeamID: &teamIDs[0], Stats: lines}
-		if err := st.EnterResult(ctx, mapID, result); err != nil {
-			return err
-		}
-	}
-	if past, err = st.Event(ctx, past.ID); err != nil {
-		return err
-	}
-	past.Finalized = true
-	return st.UpdateEvent(ctx, past)
+	_, err = l.event(ctx, practice, "Practice event (demo)", time.Now().Add(14*24*time.Hour), accounts)
+	return err
 }
 
-func addPlayer(ctx context.Context, st *store.Store, player store.Player, teamID int64, price int, events ...int64) (int64, error) {
-	id, err := st.CreatePlayer(ctx, player)
+func (l *loader) season(ctx context.Context, name string) (int64, error) {
+	weights := fantasy.Weights{Kill: 2, Death: -1, Assist: 1, SoulRate: 1, AdvanceBonus: 5}
+	return l.st.CreateSeason(ctx, store.Season{Name: name, BestEvents: 3, Weights: weights})
+}
+
+func (l *loader) event(ctx context.Context, season int64, name string, locksAt time.Time, accounts []int64) (int64, error) {
+	id, err := l.st.CreateEvent(ctx, store.Event{
+		SeasonID: season, Name: name, LocksAt: locksAt, LineupSize: 6, MaxPerTeam: 2, Budget: 150,
+	})
 	if err != nil {
 		return 0, err
 	}
-	for _, event := range events {
-		if err := st.PutEventPlayer(ctx, event, id, teamID, price); err != nil {
+	for _, account := range accounts {
+		p := l.info[account]
+		if err := l.st.PutEventPlayer(ctx, id, l.players[account], l.teams[p.Team], p.Price); err != nil {
 			return 0, err
 		}
 	}
 	return id, nil
+}
+
+func (l *loader) replayEvent(ctx context.Context, season int64, data *replay, index int) error {
+	e := data.Events[index]
+	// Lineups go in while the event is still open. Adding the series then moves
+	// the lock back to when the first match really started.
+	id, err := l.event(ctx, season, e.Name, time.Now().Add(time.Hour), e.Players)
+	if err != nil {
+		return err
+	}
+	for name, accounts := range e.Lineups {
+		user, err := l.st.SaveUser(ctx, "demo:"+name, name, "")
+		if err != nil {
+			return err
+		}
+		var picks []int64
+		for _, account := range accounts {
+			picks = append(picks, l.players[account])
+		}
+		if err := l.st.SaveLineup(ctx, id, user, picks); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+
+	for _, s := range e.Series {
+		seriesID, err := l.st.CreateSeries(ctx, store.Series{
+			EventID: id, Region: s.Region, Stage: s.Stage, BestOf: s.BestOf,
+			TeamAID: l.teams[s.TeamA], TeamBID: l.teams[s.TeamB], StartsAt: s.StartsAt,
+		})
+		if err != nil {
+			return err
+		}
+		for i, m := range s.Maps {
+			mapID, err := l.st.CreateMap(ctx, seriesID, i+1, &m.MatchID)
+			if err != nil {
+				return err
+			}
+			winner := l.teams[m.Winner]
+			result := store.MapResult{DurationS: m.DurationS, WinnerTeamID: &winner}
+			for _, v := range m.Stats {
+				result.Stats = append(result.Stats, store.StatLine{
+					PlayerID: l.players[v[0]], Kills: int(v[1]), Deaths: int(v[2]), Assists: int(v[3]), Souls: int(v[4]),
+				})
+			}
+			if err := l.st.EnterResult(ctx, mapID, result); err != nil {
+				return err
+			}
+		}
+	}
+
+	event, err := l.st.Event(ctx, id)
+	if err != nil {
+		return err
+	}
+	event.Finalized = true
+	return l.st.UpdateEvent(ctx, event)
 }

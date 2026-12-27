@@ -59,7 +59,7 @@ are null until known.
 [{"player_id": 2, "name": "Goober", "team_id": 1, "team": "YFP", "region": "NA", "price": 30,
   "form": 41.56, "score": null, "picks": null}]
 ```
-`form` is the average points per map in the season's earlier events, or null.
+`form` is the average points per map in earlier events, or null.
 `score` is the same object as in a lineup. `picks`, how many lineups have the
 player, is null until the lock.
 
@@ -100,6 +100,7 @@ For users in `ADMIN_DISCORD_IDS`. `POST` returns 201 and `{"id": 1}`. `PUT`,
 | Endpoint (under `/api/admin`) | Body |
 |---|---|
 | `POST /seasons`, `PATCH /seasons/{id}` | `name`, `best_events`, `weights` |
+| `DELETE /seasons/{id}` | Also deletes its events, results and lineups. |
 | `GET /teams`, `POST /teams`, `PUT /teams/{id}` | `name`, `region` (`NA` or `EU`) |
 | `GET /players`, `POST /players`, `PUT /players/{id}` | `name`, `account_id` (32-bit Steam account, or null) |
 | `POST /events`, `PATCH /events/{id}` | `season_id`, `name`, `locks_at`, `lineup_size`, `max_per_team`, `budget`, `finalized` |

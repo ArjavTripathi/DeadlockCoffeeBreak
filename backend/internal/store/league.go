@@ -59,6 +59,26 @@ func (s *Store) UpdateSeason(ctx context.Context, v Season) error {
 		v.ID, v.Name, v.BestEvents, w.Kill, w.Death, w.Assist, w.SoulRate, w.AdvanceBonus)
 }
 
+// DeleteSeason removes a season with its events, results and lineups. Teams,
+// players and users stay.
+func (s *Store) DeleteSeason(ctx context.Context, id int64) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		// Picks refer to event players, so lineups have to go first.
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM lineups WHERE event_id IN (SELECT id FROM events WHERE season_id = $1)`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM events WHERE season_id = $1`, id); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM seasons WHERE id = $1`, id)
+		if err == nil && tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return err
+	})
+}
+
 type Event struct {
 	ID         int64     `json:"id"`
 	SeasonID   int64     `json:"season_id"`

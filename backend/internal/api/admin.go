@@ -60,6 +60,14 @@ func (s *Server) updateSeason(w http.ResponseWriter, r *http.Request) error {
 	return noContent(w, s.store.UpdateSeason(r.Context(), season))
 }
 
+func (s *Server) deleteSeason(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	return noContent(w, s.store.DeleteSeason(r.Context(), id))
+}
+
 func (s *Server) listTeams(w http.ResponseWriter, r *http.Request) error {
 	teams, err := s.store.Teams(r.Context())
 	if err != nil {

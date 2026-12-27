@@ -10,6 +10,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -351,14 +352,34 @@ func TestOtherSitesCannotWrite(t *testing.T) {
 	}
 }
 
-func TestDemoData(t *testing.T) {
+func TestReplaySeason(t *testing.T) {
 	s := newSite(t)
 	if err := demo.Load(t.Context(), s.store); err != nil {
 		t.Fatal(err)
 	}
+	guest, admin := s.login(""), s.login("admin")
+	var seasons []struct {
+		ID   int64
+		Name string
+	}
+	guest.do("GET", "/api/seasons", nil, 200, &seasons)
+	replay := seasons[1] // newest first, and the practice season is newer
+	if !strings.HasPrefix(replay.Name, "Replay") {
+		t.Fatalf("got %+v", seasons)
+	}
+
 	var table standings
-	s.login("").do("GET", "/api/events/1/leaderboard", nil, 200, &table)
-	if !table.Final || len(table.Standings) != 3 {
+	board := fmt.Sprintf("/api/seasons/%d/leaderboard", replay.ID)
+	guest.do("GET", board, nil, 200, &table)
+	if !table.Final || len(table.Standings) != 8 {
 		t.Fatalf("got %+v", table)
 	}
+	for _, row := range table.Standings {
+		if !strings.HasPrefix(row.Username, "Demo entry") {
+			t.Errorf("%q does not look like a demo entry", row.Username)
+		}
+	}
+
+	admin.do("DELETE", fmt.Sprintf("/api/admin/seasons/%d", replay.ID), nil, 204, nil)
+	guest.fails("GET", board, nil, 404, "not_found")
 }

@@ -56,7 +56,7 @@ func (s *Server) eventAndSeason(r *http.Request, id int64) (store.Event, store.S
 
 type poolPlayer struct {
 	store.EventPlayer
-	// Form is the average points per map in the season's earlier events.
+	// Form is the average points per map in earlier events, with this season's weights.
 	Form  *float64             `json:"form"`
 	Score *fantasy.PlayerScore `json:"score"`
 	Picks *int                 `json:"picks"`

@@ -59,6 +59,7 @@ func New(cfg config.Config, st *store.Store, matches MatchSource, log *slog.Logg
 
 	admin("POST /api/admin/seasons", s.createSeason)
 	admin("PATCH /api/admin/seasons/{id}", s.updateSeason)
+	admin("DELETE /api/admin/seasons/{id}", s.deleteSeason)
 	admin("GET /api/admin/teams", s.listTeams)
 	admin("POST /api/admin/teams", s.createTeam)
 	admin("PUT /api/admin/teams/{id}", s.updateTeam)

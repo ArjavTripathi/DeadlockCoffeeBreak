@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import type { GameEvent, Leaderboard, Standing } from '../api'
+import type { GameEvent, Leaderboard, Season, Standing } from '../api'
 import { EventSelect, Loaded, Message } from '../components'
 import { latestStarted } from '../events'
 import { useSession } from '../session'
@@ -27,6 +27,8 @@ function Boards({ events, initial }: { events: GameEvent[]; initial: GameEvent }
   const [view, setView] = useState<'weekly' | 'season'>('weekly')
   const [eventId, setEventId] = useState(initial.id)
   const event = events.find((e) => e.id === eventId) ?? initial
+  const seasons = useLoad<Season[]>('/api/seasons')
+  const season = seasons.data?.find((s) => s.id === event.season_id)
   const live = event.locked && !event.finalized
   const board = useLoad<Leaderboard>(
     view === 'weekly' ? `/api/events/${event.id}/leaderboard` : `/api/seasons/${event.season_id}/leaderboard`,
@@ -43,7 +45,11 @@ function Boards({ events, initial }: { events: GameEvent[]; initial: GameEvent }
           Season
         </button>
       </div>
-      <EventSelect events={events} value={event.id} onChange={setEventId} />
+      {view === 'weekly' ? (
+        <EventSelect events={events} value={event.id} onChange={setEventId} />
+      ) : (
+        season && <h2>{season.name}</h2>
+      )}
       <Loaded load={board} name="Leaderboard">
         {({ final, standings }) => (
           <>

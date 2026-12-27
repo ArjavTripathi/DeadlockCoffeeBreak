@@ -14,7 +14,7 @@ starts one).
 ```sh
 cd backend
 cp .env.example .env && set -a && . ./.env && set +a
-go run ./cmd/server demo   # optional sample data, needs an empty database
+go run ./cmd/server demo   # optional past events, needs an empty database
 go run ./cmd/server        # http://localhost:8080
 ```
 
@@ -73,6 +73,13 @@ same event.
 5. If the API does not have the match, enter the result by hand.
 6. Set `finalized` on the event.
 
+## Demo data
+
+`server demo` loads Night Shift #66 to #69 as a replay season. The matches and
+stats are real. The users are random lineups named "Demo entry". Qualifiers are
+left out. It also adds an open practice event. To remove either one, an admin
+sends `DELETE /api/admin/seasons/{id}`.
+
 ## Tests
 
 ```sh
@@ -84,5 +91,6 @@ cd ../frontend && npm test
 
 ## Credits
 
-Match data comes from the [Deadlock API](https://deadlock-api.com). Player accounts for
-the Night Shift #68 demo were matched using [Deadfrag](https://www.deadfrag.com/series/933).
+Match data comes from the [Deadlock API](https://deadlock-api.com). Player names and
+rosters were checked with [Deadfrag](https://www.deadfrag.com) and
+[DLNS Stats](https://dlns-stats.co.uk).

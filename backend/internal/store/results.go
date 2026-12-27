@@ -293,12 +293,12 @@ func (s *Store) EventStats(ctx context.Context, eventID int64) ([]fantasy.MapSta
 	return list[fantasy.MapStats](ctx, s, statsQuery+` WHERE e.id = $1 ORDER BY s.starts_at, s.id, m.number`, eventID)
 }
 
-// EarlierStats returns stats from the same season's events that locked before
-// this one, for showing a player's form.
+// EarlierStats returns stats from every event that locked before this one, for
+// showing a player's form.
 func (s *Store) EarlierStats(ctx context.Context, eventID int64) ([]fantasy.MapStats, error) {
 	return list[fantasy.MapStats](ctx, s, statsQuery+`
 		JOIN events cur ON cur.id = $1
-		WHERE e.season_id = cur.season_id AND e.locks_at < cur.locks_at ORDER BY m.id`, eventID)
+		WHERE e.locks_at < cur.locks_at ORDER BY m.id`, eventID)
 }
 
 const statsQuery = `

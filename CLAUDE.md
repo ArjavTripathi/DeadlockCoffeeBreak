@@ -18,7 +18,7 @@ design, backend/API.md has every endpoint.
   never edit one that has run.
 - `internal/deadlock`: Deadlock API client. `internal/poller`: fetches results.
 - `internal/api`: routes, login, JSON. Update API.md when a response changes.
-- `internal/demo`: sample data.
+- `internal/demo`: replay of Night Shift #66 to #69, with demo users.
 
 ## Layout (frontend/src/)
 - `api.ts`: every type and call. `useLoad.ts`: loading, errors and refreshing.
@@ -42,6 +42,7 @@ design, backend/API.md has every endpoint.
 - The default scoring weights and the 150 budget.
 
 ## Not settled
+- Player prices. AJ has not approved a list yet.
 - How soon after a map ends the Deadlock API has it. Old matches work. Test this
   during a live event, with hand entry as the fallback.
 

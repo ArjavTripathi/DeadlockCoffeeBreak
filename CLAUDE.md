@@ -28,9 +28,12 @@ design, backend/API.md has every endpoint.
 - `go vet ./... && go test ./...`
 - Database tests need `TEST_DATABASE_URL`, and they wipe that database.
 
+## Decided by AJ
+- Six picks, NA and EU in one event, and all picks lock at the first match in
+  either region.
+- The default scoring weights and the 150 budget.
+
 ## Not settled
-- Scoring weights, budget and the 2-per-team limit are guesses. Tune them by
-  replaying past events.
 - How soon after a map ends the Deadlock API has it. Old matches work. Test this
   during a live event, with hand entry as the fallback.
 

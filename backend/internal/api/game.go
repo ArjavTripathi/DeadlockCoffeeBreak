@@ -107,9 +107,14 @@ type standing struct {
 	fantasy.Standing
 	Username string `json:"username"`
 	Avatar   string `json:"avatar"`
+	// Change is how many places the user moved because of the latest results.
+	// It is null when there is nothing earlier to compare with.
+	Change *int `json:"change"`
 }
 
-func (s *Server) writeLeaderboard(w http.ResponseWriter, r *http.Request, points map[int64]float64, final bool) error {
+// writeLeaderboard ranks users by points. before holds the points without the
+// latest results, or is nil.
+func (s *Server) writeLeaderboard(w http.ResponseWriter, r *http.Request, points, before map[int64]float64, final bool) error {
 	ids := make([]int64, 0, len(points))
 	for id := range points {
 		ids = append(ids, id)
@@ -118,33 +123,21 @@ func (s *Server) writeLeaderboard(w http.ResponseWriter, r *http.Request, points
 	if err != nil {
 		return err
 	}
+	oldRanks := make(map[int64]int, len(before))
+	for _, row := range fantasy.Rank(before) {
+		oldRanks[row.UserID] = row.Rank
+	}
 	table := make([]standing, 0, len(points))
 	for _, row := range fantasy.Rank(points) {
 		user := users[row.UserID]
-		table = append(table, standing{row, user.Username, user.Avatar})
+		out := standing{Standing: row, Username: user.Username, Avatar: user.Avatar}
+		if old, ok := oldRanks[row.UserID]; ok {
+			change := old - row.Rank
+			out.Change = &change
+		}
+		table = append(table, out)
 	}
 	return writeJSON(w, http.StatusOK, map[string]any{"final": final, "standings": table})
-}
-
-// lineupPoints returns each user's lineup total for one event.
-func (s *Server) lineupPoints(r *http.Request, eventID int64, weights fantasy.Weights) (map[int64]float64, error) {
-	lineups, err := s.store.Lineups(r.Context(), eventID)
-	if err != nil {
-		return nil, err
-	}
-	stats, err := s.store.EventStats(r.Context(), eventID)
-	if err != nil {
-		return nil, err
-	}
-	scores := fantasy.ScorePlayers(weights, stats)
-	points := make(map[int64]float64, len(lineups))
-	for user, picks := range lineups {
-		points[user] = 0
-		for _, player := range picks {
-			points[user] += scores[player].Total
-		}
-	}
-	return points, nil
 }
 
 func (s *Server) eventLeaderboard(w http.ResponseWriter, r *http.Request) error {
@@ -156,11 +149,20 @@ func (s *Server) eventLeaderboard(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	points, err := s.lineupPoints(r, id, season.Weights)
+	lineups, err := s.store.Lineups(r.Context(), id)
 	if err != nil {
 		return err
 	}
-	return s.writeLeaderboard(w, r, points, event.Finalized)
+	stats, err := s.store.EventStats(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	points := fantasy.LineupPoints(season.Weights, stats, lineups)
+	var before map[int64]float64
+	if earlier := fantasy.WithoutLatestSeries(stats); len(earlier) > 0 {
+		before = fantasy.LineupPoints(season.Weights, earlier, lineups)
+	}
+	return s.writeLeaderboard(w, r, points, before, event.Finalized)
 }
 
 func (s *Server) seasonLeaderboard(w http.ResponseWriter, r *http.Request) error {
@@ -177,25 +179,37 @@ func (s *Server) seasonLeaderboard(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	weekly := make(map[int64][]float64)
+	var before map[int64]float64
 	final := len(events) > 0
 	for _, event := range events {
 		final = final && event.Finalized
 		if !event.Locked {
 			continue
 		}
-		points, err := s.lineupPoints(r, event.ID, season.Weights)
+		lineups, err := s.store.Lineups(r.Context(), event.ID)
 		if err != nil {
 			return err
 		}
-		for user, p := range points {
+		stats, err := s.store.EventStats(r.Context(), event.ID)
+		if err != nil {
+			return err
+		}
+		if len(stats) > 0 {
+			before = seasonTotals(weekly, season.BestEvents)
+		}
+		for user, p := range fantasy.LineupPoints(season.Weights, stats, lineups) {
 			weekly[user] = append(weekly[user], p)
 		}
 	}
+	return s.writeLeaderboard(w, r, seasonTotals(weekly, season.BestEvents), before, final)
+}
+
+func seasonTotals(weekly map[int64][]float64, bestEvents int) map[int64]float64 {
 	totals := make(map[int64]float64, len(weekly))
 	for user, scores := range weekly {
-		totals[user] = fantasy.BestSum(scores, season.BestEvents)
+		totals[user] = fantasy.BestSum(scores, bestEvents)
 	}
-	return s.writeLeaderboard(w, r, totals, final)
+	return totals
 }
 
 type lineup struct {

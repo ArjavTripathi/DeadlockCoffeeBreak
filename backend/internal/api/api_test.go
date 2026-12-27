@@ -140,6 +140,7 @@ type standings struct {
 		Rank     int
 		Username string
 		Points   float64
+		Change   *int
 	}
 }
 
@@ -158,7 +159,7 @@ func (c *client) newWeek(season int64) week {
 		"lineup_size": 3, "max_per_team": 1, "budget": 60,
 	})}
 	for i := range w.teams {
-		w.teams[i] = c.create("/api/admin/teams", obj{"name": fmt.Sprint("Team ", i)})
+		w.teams[i] = c.create("/api/admin/teams", obj{"name": fmt.Sprint("Team ", i), "region": "NA"})
 	}
 	for i := range w.players {
 		w.players[i] = c.create("/api/admin/players", obj{"name": fmt.Sprint("Player ", i), "account_id": 101 + i})
@@ -189,7 +190,7 @@ func TestWeekFromPicksToLeaderboard(t *testing.T) {
 		return obj{"player_ids": ids}
 	}
 	guest.fails("PUT", event+"/my-lineup", pick(0, 2, 4), 401, "login_required")
-	ann.fails("POST", "/api/admin/teams", obj{"name": "x"}, 403, "admin_only")
+	ann.fails("POST", "/api/admin/teams", obj{"name": "x", "region": "NA"}, 403, "admin_only")
 	ann.fails("PUT", event+"/my-lineup", pick(0, 1, 4), 422, "team_limit")
 	ann.fails("GET", event+"/my-lineup", nil, 404, "not_found")
 	ann.do("PUT", event+"/my-lineup", pick(1, 3, 5), 200, nil)
@@ -253,6 +254,52 @@ func TestWeekFromPicksToLeaderboard(t *testing.T) {
 	// New weights rescore old events, because points are never stored.
 	admin.do("PATCH", fmt.Sprintf("/api/admin/seasons/%d", season), obj{"weights": obj{"advance_bonus": 0}}, 204, nil)
 	expect(39, 12)
+
+	// Bob passes Ann in a second series, so each of them moves one place.
+	final := admin.create(fmt.Sprintf("/api/admin/events/%d/series", w.event), obj{
+		"region": "NA", "stage": "final", "best_of": 3,
+		"team_a_id": w.teams[0], "team_b_id": w.teams[2], "starts_at": time.Now(),
+	})
+	mapID = admin.create(fmt.Sprintf("/api/admin/series/%d/maps", final), obj{"number": 1})
+	admin.do("PUT", fmt.Sprintf("/api/admin/maps/%d/result", mapID), obj{
+		"duration_s": 600, "winner_team_id": w.teams[2],
+		"stats": []obj{{"player_id": w.players[5], "kills": 50, "deaths": 0, "assists": 0, "souls": 0}},
+	}, 204, nil)
+	var table standings
+	guest.do("GET", event+"/leaderboard", nil, 200, &table)
+	for i, want := range []struct {
+		name   string
+		change int
+	}{{"bob", 1}, {"ann", -1}} {
+		row := table.Standings[i]
+		if row.Username != want.name || row.Change == nil || *row.Change != want.change {
+			t.Errorf("place %d: got %+v, want %+v", i+1, row, want)
+		}
+	}
+}
+
+func TestWebsite(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(dir+"/index.html", []byte("the site"), 0o600)
+	os.WriteFile(dir+"/app.js", []byte("code"), 0o600)
+	handler, err := api.New(config.Config{FrontendURL: "http://localhost", StaticDir: dir}, nil, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{"/": "the site", "/leaderboard": "the site", "/app.js": "code"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
+		if res.Code != 200 || res.Body.String() != want {
+			t.Errorf("%s: got %d %q", path, res.Code, res.Body)
+		}
+	}
+	for _, path := range []string{"/api/nope", "/missing.js"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest("GET", path, nil))
+		if res.Code != 404 {
+			t.Errorf("%s: got %d, want 404", path, res.Code)
+		}
+	}
 }
 
 func TestPollerProblems(t *testing.T) {

@@ -69,15 +69,36 @@ func (s *Server) listTeams(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) createTeam(w http.ResponseWriter, r *http.Request) error {
-	var team store.Team
-	if err := readJSON(r, &team); err != nil {
+	team, err := readTeam(r)
+	if err != nil {
 		return err
 	}
-	if team.Name == "" {
-		return badRequest("name is required")
-	}
-	id, err := s.store.CreateTeam(r.Context(), team.Name)
+	id, err := s.store.CreateTeam(r.Context(), team)
 	return created(w, id, err)
+}
+
+func (s *Server) updateTeam(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	team, err := readTeam(r)
+	if err != nil {
+		return err
+	}
+	team.ID = id
+	return noContent(w, s.store.UpdateTeam(r.Context(), team))
+}
+
+func readTeam(r *http.Request) (store.Team, error) {
+	var team store.Team
+	if err := readJSON(r, &team); err != nil {
+		return team, err
+	}
+	if team.Name == "" || team.Region == "" {
+		return team, badRequest("name and region are required")
+	}
+	return team, nil
 }
 
 func (s *Server) listPlayers(w http.ResponseWriter, r *http.Request) error {

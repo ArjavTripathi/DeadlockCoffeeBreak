@@ -106,16 +106,21 @@ func (s *Store) UpdateEvent(ctx context.Context, e Event) error {
 }
 
 type Team struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Region string `json:"region"` // NA or EU
 }
 
 func (s *Store) Teams(ctx context.Context) ([]Team, error) {
-	return list[Team](ctx, s, `SELECT id, name FROM teams ORDER BY name`)
+	return list[Team](ctx, s, `SELECT id, name, region FROM teams ORDER BY name`)
 }
 
-func (s *Store) CreateTeam(ctx context.Context, name string) (int64, error) {
-	return s.insertID(ctx, `INSERT INTO teams (name) VALUES ($1) RETURNING id`, name)
+func (s *Store) CreateTeam(ctx context.Context, t Team) (int64, error) {
+	return s.insertID(ctx, `INSERT INTO teams (name, region) VALUES ($1, $2) RETURNING id`, t.Name, t.Region)
+}
+
+func (s *Store) UpdateTeam(ctx context.Context, t Team) error {
+	return s.execOne(ctx, `UPDATE teams SET name = $2, region = $3 WHERE id = $1`, t.ID, t.Name, t.Region)
 }
 
 type Player struct {
@@ -141,13 +146,14 @@ type EventPlayer struct {
 	Name     string `json:"name"`
 	TeamID   int64  `json:"team_id"`
 	Team     string `json:"team"`
+	Region   string `json:"region"`
 	Price    int    `json:"price"`
 	Picks    int    `json:"-"` // secret until the event locks
 }
 
 func (s *Store) EventPlayers(ctx context.Context, eventID int64) ([]EventPlayer, error) {
 	return list[EventPlayer](ctx, s, `
-		SELECT ep.player_id, p.name, ep.team_id, t.name AS team, ep.price,
+		SELECT ep.player_id, p.name, ep.team_id, t.name AS team, t.region, ep.price,
 			(SELECT count(*) FROM lineup_picks lp
 			 WHERE lp.event_id = ep.event_id AND lp.player_id = ep.player_id) AS picks
 		FROM event_players ep

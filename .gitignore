@@ -1,2 +1,4 @@
 .env
 /backend/server
+/frontend/node_modules/
+/frontend/dist/

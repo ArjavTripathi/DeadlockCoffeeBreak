@@ -18,7 +18,9 @@ type Config struct {
 	BaseURL string
 	// FrontendURL is where users land after login, and the one other origin
 	// allowed to call the API.
-	FrontendURL         string
+	FrontendURL string
+	// StaticDir holds the built website. Empty means another server hosts it.
+	StaticDir           string
 	DiscordClientID     string
 	DiscordClientSecret string
 	AdminDiscordIDs     map[string]bool
@@ -34,6 +36,7 @@ func Load() (Config, error) {
 		Addr:                env("ADDR", ":8080"),
 		DatabaseURL:         os.Getenv("DATABASE_URL"),
 		BaseURL:             strings.TrimRight(env("BASE_URL", "http://localhost:8080"), "/"),
+		StaticDir:           os.Getenv("STATIC_DIR"),
 		DiscordClientID:     os.Getenv("DISCORD_CLIENT_ID"),
 		DiscordClientSecret: os.Getenv("DISCORD_CLIENT_SECRET"),
 		AdminDiscordIDs:     map[string]bool{},

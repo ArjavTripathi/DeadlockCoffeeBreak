@@ -93,6 +93,29 @@ func ScorePlayers(w Weights, stats []MapStats) map[int64]PlayerScore {
 	return scores
 }
 
+// LineupPoints adds up each lineup. Lineups maps user ids to player ids.
+func LineupPoints(w Weights, stats []MapStats, lineups map[int64][]int64) map[int64]float64 {
+	scores := ScorePlayers(w, stats)
+	points := make(map[int64]float64, len(lineups))
+	for user, picks := range lineups {
+		points[user] = 0
+		for _, player := range picks {
+			points[user] += scores[player].Total
+		}
+	}
+	return points
+}
+
+// WithoutLatestSeries drops the stats of the series that comes last in stats,
+// which must be in playing order.
+func WithoutLatestSeries(stats []MapStats) []MapStats {
+	if len(stats) == 0 {
+		return nil
+	}
+	latest := stats[len(stats)-1].SeriesID
+	return slices.DeleteFunc(slices.Clone(stats), func(s MapStats) bool { return s.SeriesID == latest })
+}
+
 // Standing is one row of a leaderboard.
 type Standing struct {
 	Rank   int     `json:"rank"`

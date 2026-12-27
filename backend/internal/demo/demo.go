@@ -29,9 +29,10 @@ var (
 
 var teams = []struct {
 	name    string
+	region  string
 	players []line
 }{
-	{"YFP", []line{
+	{"YFP", "NA", []line{
 		{"Rocaine", 1822530191, 32, [2]int{7, 6}, [2]int{4, 3}, [2]int{18, 14}, [2]int{53345, 51279}},
 		{"Goober", 1285605078, 30, [2]int{8, 4}, [2]int{2, 4}, [2]int{22, 19}, [2]int{48695, 46080}},
 		{"Lefaa", 114943410, 27, [2]int{5, 3}, [2]int{3, 4}, [2]int{15, 16}, [2]int{55006, 50334}},
@@ -39,7 +40,7 @@ var teams = []struct {
 		{"zirbzy", 59313281, 24, [2]int{5, 4}, [2]int{1, 6}, [2]int{21, 16}, [2]int{41374, 42050}},
 		{"braeden", 225764206, 22, [2]int{4, 6}, [2]int{6, 3}, [2]int{15, 19}, [2]int{43398, 43905}},
 	}},
-	{"Cloud9", []line{
+	{"Cloud9", "NA", []line{
 		{"League", 1477660209, 35, [2]int{3, 6}, [2]int{4, 1}, [2]int{7, 7}, [2]int{48749, 49518}},
 		{"LOMEIN", 1871021649, 34, [2]int{1, 8}, [2]int{4, 6}, [2]int{10, 10}, [2]int{35252, 37640}},
 		{"JonJon", 244109796, 32, [2]int{3, 0}, [2]int{4, 6}, [2]int{6, 10}, [2]int{43191, 39101}},
@@ -81,7 +82,7 @@ func Load(ctx context.Context, st *store.Store) error {
 	playerIDs := map[string]int64{}
 	var stats [2][]store.StatLine
 	for _, team := range teams {
-		teamID, err := st.CreateTeam(ctx, team.name)
+		teamID, err := st.CreateTeam(ctx, store.Team{Name: team.name, Region: team.region})
 		if err != nil {
 			return err
 		}
@@ -100,7 +101,7 @@ func Load(ctx context.Context, st *store.Store) error {
 			}
 		}
 	}
-	filler, err := st.CreateTeam(ctx, "Demo Team")
+	filler, err := st.CreateTeam(ctx, store.Team{Name: "Demo Team", Region: "EU"})
 	if err != nil {
 		return err
 	}

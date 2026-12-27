@@ -288,9 +288,9 @@ func (s *Store) DelayMap(ctx context.Context, m PendingMap, cause error, wait ti
 	return err
 }
 
-// EventStats returns the raw stats of every map in an event.
+// EventStats returns the raw stats of every map in an event, oldest first.
 func (s *Store) EventStats(ctx context.Context, eventID int64) ([]fantasy.MapStats, error) {
-	return list[fantasy.MapStats](ctx, s, statsQuery+` WHERE e.id = $1 ORDER BY m.id`, eventID)
+	return list[fantasy.MapStats](ctx, s, statsQuery+` WHERE e.id = $1 ORDER BY s.starts_at, s.id, m.number`, eventID)
 }
 
 // EarlierStats returns stats from the same season's events that locked before

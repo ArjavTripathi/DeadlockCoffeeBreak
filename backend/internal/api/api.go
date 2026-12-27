@@ -61,6 +61,7 @@ func New(cfg config.Config, st *store.Store, matches MatchSource, log *slog.Logg
 	admin("PATCH /api/admin/seasons/{id}", s.updateSeason)
 	admin("GET /api/admin/teams", s.listTeams)
 	admin("POST /api/admin/teams", s.createTeam)
+	admin("PUT /api/admin/teams/{id}", s.updateTeam)
 	admin("GET /api/admin/players", s.listPlayers)
 	admin("POST /api/admin/players", s.createPlayer)
 	admin("PUT /api/admin/players/{id}", s.updatePlayer)
@@ -77,6 +78,10 @@ func New(cfg config.Config, st *store.Store, matches MatchSource, log *slog.Logg
 	admin("DELETE /api/admin/maps/{id}", s.deleteMap)
 	admin("GET /api/admin/maps/review", s.reviewMaps)
 	admin("GET /api/admin/deadlock-matches/{id}", s.previewMatch)
+
+	if cfg.StaticDir != "" {
+		mux.Handle("GET /", website(cfg.StaticDir))
+	}
 
 	// Rejects writes that another website sends with a user's cookie.
 	csrf := http.NewCrossOriginProtection()
